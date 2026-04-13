@@ -11,23 +11,14 @@ from sklearn.neighbors import KNeighborsClassifier
 from sklearn.svm import SVC
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
-from sklearn.model_selection import train_test_split
+from sklearn.model_selection import GridSearchCV, train_test_split
 from sklearn.preprocessing import StandardScaler, LabelEncoder
 from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score
 import joblib
 
-# MLflow import and setup
-try:
-    import mlflow
-    import mlflow.sklearn
-    mlflow.set_tracking_uri(os.path.join(BASE_DIR, "mlruns"))
-    mlflow.set_experiment("ML_Interface")
-    MLFLOW_AVAILABLE = True
-except Exception as e:
-    print(f"MLflow not available: {e}")
-    MLFLOW_AVAILABLE = False
-
 # ── Config ──────────────────────────────────────────────────────────────────
+BASE_DIR   = os.path.dirname(os.path.abspath(__file__))
+
 app = FastAPI(title="ML Interface API")
 
 app.add_middleware(
@@ -38,13 +29,20 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-BASE_DIR   = os.path.dirname(os.path.abspath(__file__))
+# MLflow import and setup
+try:
+    import mlflow
+    import mlflow.sklearn
+    mlruns_path = os.path.join(BASE_DIR, "mlruns").replace("\\", "/")
+    mlflow.set_tracking_uri(f"file:///{mlruns_path}")
+    mlflow.set_experiment("ML_Interface")
+    MLFLOW_AVAILABLE = True
+except Exception as e:
+    print(f"MLflow not available: {e}")
+    MLFLOW_AVAILABLE = False
 DATA_PATH  = os.path.join(BASE_DIR, "data", "processed", "data.csv")
 MODELS_DIR = os.path.join(BASE_DIR, "models")
 os.makedirs(MODELS_DIR, exist_ok=True)
-
-# mlflow.set_tracking_uri("sqlite:///mlflow.db")
-# mlflow.set_experiment("ML_Interface")
 
 # ── Helpers ──────────────────────────────────────────────────────────────────
 def load_dataframe():
