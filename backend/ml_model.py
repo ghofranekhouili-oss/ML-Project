@@ -1,15 +1,22 @@
 import numpy as np
 from sklearn.svm import SVC
-from sklearn.ensemble import RandomForestClassifier, GradientBoostingClassifier
+from sklearn.ensemble import RandomForestClassifier, GradientBoostingClassifier, AdaBoostClassifier
 from sklearn.neighbors import KNeighborsClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.neural_network import MLPClassifier
+from sklearn.tree import DecisionTreeClassifier
 from sklearn.metrics import (
     accuracy_score, precision_score, recall_score, f1_score,
     roc_auc_score, confusion_matrix, classification_report
 )
 import joblib
 import os
+
+try:
+    import xgboost as xgb
+    XGBOOST_AVAILABLE = True
+except ImportError:
+    XGBOOST_AVAILABLE = False
 
 class MLModel:
     """Wrapper for ML model training and evaluation"""
@@ -20,7 +27,9 @@ class MLModel:
         'knn': KNeighborsClassifier,
         'logistic_regression': LogisticRegression,
         'neural_network': MLPClassifier,
-        'gradient_boosting': GradientBoostingClassifier
+        'gradient_boosting': GradientBoostingClassifier,
+        'adaboost': AdaBoostClassifier,
+        'xgboost': xgb.XGBClassifier if XGBOOST_AVAILABLE else None
     }
     
     DEFAULT_PARAMS = {
@@ -29,7 +38,27 @@ class MLModel:
         'knn': {'n_neighbors': 5},
         'logistic_regression': {'max_iter': 200},
         'neural_network': {'hidden_layer_sizes': (100, 50), 'max_iter': 200},
-        'gradient_boosting': {'n_estimators': 100, 'learning_rate': 0.1}
+        'gradient_boosting': {'n_estimators': 100, 'learning_rate': 0.1},
+        'adaboost': {
+            'n_estimators': 100,
+            'learning_rate': 1.0,
+            'random_state': 42
+        
+        Args:
+            model_type (str): Type of model to create
+            params (dict): Model parameters
+        """
+        if model_type not in self.MODELS:
+            raise ValueError(f"Model type '{model_type}' not supported")
+        
+        if model_type == 'xgboost' and not XGBOOST_AVAILABLE:
+            raise ValueError("XGBoost is not installed. Install with: pip install xgboost
+            'n_estimators': 100,
+            'learning_rate': 0.1,
+            'max_depth': 5,
+            'random_state': 42,
+            'eval_metric': 'logloss'
+        }
     }
     
     def __init__(self, model_type='random_forest', params=None):

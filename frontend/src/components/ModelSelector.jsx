@@ -3,7 +3,7 @@ import { modelAPI } from "../services/apiClient";
 import { FiInfo } from "react-icons/fi";
 
 export function ModelSelector({ onModelSelect, onTrain }) {
-  const [models, setModels] = useState({});
+  const [models, setModels] = useState([]);
   const [selectedModel, setSelectedModel] = useState(null);
   const [params, setParams] = useState({});
   const [modelName, setModelName] = useState("");
@@ -62,12 +62,12 @@ export function ModelSelector({ onModelSelect, onTrain }) {
       </h2>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
-        {Object.entries(models).map(([modelType, description]) => (
+        {models.map((model) => (
           <button
-            key={modelType}
-            onClick={() => handleModelChange(modelType)}
+            key={model.id}
+            onClick={() => handleModelChange(model.id)}
             className={`p-4 rounded-lg border-2 transition ${
-              selectedModel === modelType
+              selectedModel === model.id
                 ? "border-blue-500 bg-blue-50"
                 : "border-gray-200 hover:border-blue-300"
             }`}
@@ -76,9 +76,9 @@ export function ModelSelector({ onModelSelect, onTrain }) {
               <FiInfo className="text-sm mt-1" />
               <div className="text-left">
                 <h3 className="font-semibold text-gray-800 capitalize">
-                  {modelType}
+                  {model.name}
                 </h3>
-                <p className="text-sm text-gray-600">{description}</p>
+                <p className="text-sm text-gray-600">{model.description}</p>
               </div>
             </div>
           </button>

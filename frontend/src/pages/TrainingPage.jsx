@@ -7,30 +7,14 @@ export function TrainingPage() {
   const [targetColumn, setTargetColumn] = useState("G3");
   const [testSize, setTestSize] = useState(0.2);
   const [scale, setScale] = useState(true);
-  const [selectedModel, setSelectedModel] = useState("RandomForest");
+  const [selectedModel, setSelectedModel] = useState(null);
   const [columns, setColumns] = useState(["G3", "G2", "G1"]);
+  const [models, setModels] = useState([]);
+  const [modelsError, setModelsError] = useState("");
   const [metrics, setMetrics] = useState(null);
   const [confusionImage, setConfusionImage] = useState(null);
   const [trainStatus, setTrainStatus] = useState("");
-
-  const models = [
-    {
-      id: "RandomForest",
-      name: "Random Forest",
-      description: "Ensemble de décision",
-    },
-    {
-      id: "SVM",
-      name: "Support Vector Machine",
-      description: "Séparation optimale",
-    },
-    { id: "KNN", name: "K-Nearest Neighbors", description: "Voisins proches" },
-    {
-      id: "LogisticRegression",
-      name: "Régression Logistique",
-      description: "Linéaire",
-    },
-  ];
+  const [trainError, setTrainError] = useState("");
 
   useEffect(() => {
     const fetchColumns = async () => {
@@ -50,7 +34,30 @@ export function TrainingPage() {
       }
     };
 
+    const fetchAvailableModels = async () => {
+      try {
+        const response = await modelAPI.getAvailableModels();
+        if (
+          Array.isArray(response.data.models) &&
+          response.data.models.length > 0
+        ) {
+          setModels(response.data.models);
+          if (!selectedModel) {
+            setSelectedModel(response.data.models[0].id);
+          }
+        } else {
+          setModelsError("Aucun modèle disponible retourné par le backend.");
+        }
+      } catch (error) {
+        console.error("Impossible de charger les modèles disponibles", error);
+        setModelsError(
+          "Impossible de charger les modèles. Vérifie que le backend tourne sur http://localhost:5000.",
+        );
+      }
+    };
+
     fetchColumns();
+    fetchAvailableModels();
   }, []);
 
   const handlePrepare = async () => {
@@ -76,7 +83,15 @@ export function TrainingPage() {
   };
 
   const handleTrain = async () => {
+    if (!selectedModel) {
+      alert(
+        "Aucun modèle sélectionné. Veuillez attendre le chargement des modèles.",
+      );
+      return;
+    }
+
     setIsLoading(true);
+    setTrainError("");
     setTrainStatus("Entraînement en cours...");
     try {
       const modelName = `${selectedModel}_${Date.now()}`;
@@ -103,13 +118,21 @@ export function TrainingPage() {
 
         setStep(3);
       } else {
+        const message = response.data?.message || "Erreur inconnue";
         setTrainStatus("Échec de l'entraînement.");
-        alert("Erreur entraînement : " + response.data?.message);
+        setTrainError(message);
+        alert("Erreur entraînement : " + message);
       }
     } catch (error) {
-      console.error(error);
-      alert("Erreur lors de l'entraînement du modèle.");
+      console.error("Train error:", error);
+      const message =
+        error.response?.data?.detail ||
+        error.response?.data?.message ||
+        error.message ||
+        "Erreur inconnue pendant l'entraînement.";
+      setTrainError(message);
       setTrainStatus("Erreur lors de l'entraînement");
+      alert("Erreur lors de l'entraînement du modèle : " + message);
     } finally {
       setIsLoading(false);
     }
@@ -291,49 +314,64 @@ export function TrainingPage() {
           >
             🤖 Étape 2: Sélectionner le Modèle
           </h2>
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
-              gap: "16px",
-              marginBottom: "24px",
-            }}
-          >
-            {models.map((model) => (
-              <div
-                key={model.id}
-                onClick={() => setSelectedModel(model.id)}
-                style={{
-                  padding: "16px",
-                  border:
-                    selectedModel === model.id
-                      ? "3px solid #2563eb"
-                      : "1px solid #d1d5db",
-                  borderRadius: "8px",
-                  cursor: "pointer",
-                  background: selectedModel === model.id ? "#eff6ff" : "white",
-                  transition: "all 0.2s",
-                }}
-              >
-                <p style={{ fontWeight: "bold", marginBottom: "4px" }}>
-                  {model.name}
+          {models.length === 0 ? (
+            <>
+              <p style={{ color: "#334155", marginBottom: "24px" }}>
+                Chargement des modèles en cours... Si le backend est prêt,
+                AdaBoost et XGBoost apparaîtront ici.
+              </p>
+              {modelsError && (
+                <p style={{ color: "#b91c1c", marginTop: "12px" }}>
+                  {modelsError}
                 </p>
-                <p style={{ fontSize: "12px", color: "#666" }}>
-                  {model.description}
-                </p>
-              </div>
-            ))}
-          </div>
+              )}
+            </>
+          ) : (
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
+                gap: "16px",
+                marginBottom: "24px",
+              }}
+            >
+              {models.map((model) => (
+                <div
+                  key={model.id}
+                  onClick={() => setSelectedModel(model.id)}
+                  style={{
+                    padding: "16px",
+                    border:
+                      selectedModel === model.id
+                        ? "3px solid #2563eb"
+                        : "1px solid #d1d5db",
+                    borderRadius: "8px",
+                    cursor: "pointer",
+                    background:
+                      selectedModel === model.id ? "#eff6ff" : "white",
+                    transition: "all 0.2s",
+                  }}
+                >
+                  <p style={{ fontWeight: "bold", marginBottom: "4px" }}>
+                    {model.name}
+                  </p>
+                  <p style={{ fontSize: "12px", color: "#666" }}>
+                    {model.description}
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
 
           <button
-            disabled={isLoading}
+            disabled={isLoading || !selectedModel}
             style={{
-              background: isLoading ? "#94a3b8" : "#059669",
+              background: isLoading || !selectedModel ? "#94a3b8" : "#059669",
               color: "white",
               padding: "10px 20px",
               borderRadius: "6px",
               border: "none",
-              cursor: isLoading ? "not-allowed" : "pointer",
+              cursor: isLoading || !selectedModel ? "not-allowed" : "pointer",
               fontWeight: "bold",
               fontSize: "16px",
             }}
@@ -347,6 +385,13 @@ export function TrainingPage() {
               style={{ marginTop: "16px", color: "#334155", fontWeight: "500" }}
             >
               {trainStatus}
+            </p>
+          )}
+          {trainError && (
+            <p
+              style={{ marginTop: "12px", color: "#b91c1c", fontWeight: "500" }}
+            >
+              {trainError}
             </p>
           )}
         </div>
